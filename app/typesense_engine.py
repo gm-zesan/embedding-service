@@ -83,6 +83,22 @@ def delete_faq_document(
         return {'id': clean_id, 'deleted': False, 'num_deleted': 0}
 
 
+_TS_FILLER_TOKENS = {
+    'what', 'whats', 'how', 'does', 'do', 'did', 'can', 'could', 'would', 'will',
+    'is', 'are', 'am', 'was', 'were', 'the', 'a', 'an', 'of', 'in', 'for', 'to',
+    'at', 'by', 'from', 'on', 'with', 'about', 'tell', 'me', 'you', 'your', 'our',
+    'and', 'or', 'it', 'its', 'this', 'that', 'much', 'many', 'please', 'have', 'has',
+    'take', 'apnader', 'amader', 'amar', 'ami', 'thake', 'ache', 'koto', 'ki', 'kivabe',
+    'কেমন', 'কি', 'কী', 'কত', 'কতো', 'আপনাদের', 'আমাদের', 'আমার', 'আমি', 'এবং', 'বা', 'হয়', 'আছে',
+}
+
+
+def _clean_bm25_query(query_text: str) -> str:
+    raw_tokens = [t.strip(".,?!:;\"'()[]{}") for t in query_text.split()]
+    kept = [t for t in raw_tokens if t and t.lower() not in _TS_FILLER_TOKENS]
+    return " ".join(kept) if kept else query_text.strip()
+
+
 def execute_hybrid_search(
     client: typesense.Client,
     query_text: str,
@@ -92,16 +108,18 @@ def execute_hybrid_search(
     document_type: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Execute Typesense search: hybrid vector+text if query_vector is provided, or pure BM25 keyword search if query_vector is None."""
+    bm25_q = _clean_bm25_query(query_text) if query_text.strip() else '*'
     search_query = {
         'collection': config.TYPESENSE_COLLECTION,
-        'q': query_text if query_text.strip() else '*',
+        'q': bm25_q or '*',
         'query_by': 'question,answer,lexicon_terms',
         'query_by_weights': '4,2,3',
+        'drop_tokens_threshold': 2,
         'per_page': top_k,
     }
 
     if query_vector:
-        vector_str = f"embedding:([{','.join(f'{x:.5f}' for x in query_vector)}], k:{max(50, top_k * 5)}, alpha:0.7)"
+        vector_str = f"embedding:([{','.join(f'{x:.5f}' for x in query_vector)}], k:{max(50, top_k * 5)}, alpha:0.7, flat_search_cutoff:2000)"
         search_query['vector_query'] = vector_str
 
     filter_clauses = ['is_active:=true']
