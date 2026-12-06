@@ -124,7 +124,7 @@ TYPESENSE_PROTOCOL=http
 TYPESENSE_API_KEY=m_JSgPavO2LV4XR0iDxE5BzHxfq4Xym52BPQrNnsd2Y
 TYPESENSE_COLLECTION=faqs
 
-# Adaptive Query Expansion Threshold
+# Adaptive Query Expansion Threshold (configured default 0.65; retrieval_engine.py skips expansion whenever first_pass_top_score >= 0.60, making 0.60 the effective cutoff)
 RETRIEVAL_EXPANSION_THRESHOLD=0.65
 
 # Optional LLM Provider (DeepSeek / OpenAI)
